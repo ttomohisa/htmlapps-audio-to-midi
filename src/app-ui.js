@@ -207,7 +207,7 @@ function applyLanguage(){
  document.querySelectorAll('[data-i18n-aria-label]').forEach(el=>el.setAttribute('aria-label',translate(el.dataset.i18nAriaLabel)));
  // Translate an active toast without restarting its dismissal timer.
  if($('#appToast').classList.contains('show')){if(!$('#appToastAction').hidden)$('#appToastAction').textContent=translate('undoEdit');const message=$('#appToastMessage');if(message.dataset.messageKey)message.textContent=translate(message.dataset.messageKey);}
- $('#languageButton').textContent=language==='ja'?'EN':'JA';$('#languageButton').setAttribute('aria-label',language==='ja'?'英語に切り替え':'Switch to Japanese');
+ $('#languageButton').textContent=language==='ja'?'EN':'JA';$('#languageButton').setAttribute('aria-label',language==='ja'?'英語に切り替え':'Switch to Japanese');$('#languageButton').title = $('#languageButton').getAttribute('aria-label');
  document.title=language==='ja'?APP_CONFIG.nameJa:APP_CONFIG.name;$('#brandName').textContent=document.title;$('#footerName').textContent=document.title;render();
 }
 async function selectFiles(files,{recorded=false}={}){

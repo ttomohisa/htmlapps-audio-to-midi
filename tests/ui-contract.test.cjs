@@ -15,7 +15,10 @@ test('BFCache lifecycle explicitly preserves or recovers session state',()=>{
 test('Japanese and English contain every static and dynamic message key',()=>{
  const source=fs.readFileSync(path.join(__dirname,'../src/app-ui.js'),'utf8');const expression=source.slice(source.indexOf('const translations='),source.indexOf('const languageKey='));const vm=require('node:vm');const translations=vm.runInNewContext(expression+';translations');
  assert.deepEqual(Object.keys(translations.ja).sort(),Object.keys(translations.en).sort());
- for(const match of html.matchAll(/data-i18n(?:-title|-aria-label)?="([^"]+)"/g))assert.equal(typeof translations.en[match[1]],'string',match[1]);
+ // CSS selectors such as [data-i18n="appName"] do not define translated elements.
+ const markup=html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,'');
+ assert.match(markup,/\sdata-i18n="/);
+ for(const match of markup.matchAll(/data-i18n(?:-title|-aria-label)?="([^"]+)"/g))assert.equal(typeof translations.en[match[1]],'string',match[1]);
 });
 
 test("canonical shell uses compact EN/JA and local-processing badge",()=>{const ui=fs.readFileSync(path.join(__dirname,"../src/app-ui.js"),"utf8");assert.match(ui,/language==='ja'\?'EN':'JA'/);assert.ok(ui.includes("完全ローカル処理"));});

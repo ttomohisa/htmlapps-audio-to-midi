@@ -95,7 +95,7 @@ For this release, the broad historical matrix remains an evidence inventory, not
 
 ### Phone footer and Help metadata
 
-- At the existing 600px phone page-tab boundary, hide only the informational page footer. Preserve Input / Notes / Export controls, canonical local-processing copy and header version.
+- Keep the 600px page-tab boundary, the Input / Notes / Export controls and the local-processing wording. Show the version in About this app at all widths.
 - Keep the original three build fields, their IDs and population intact in a quiet final Help disclosure after all guidance and license notes. Metadata remains available on phones; preserve independent Help scrolling, background locking and native keyboard disclosure activation.
 - No model, runtime, inference, recording, permission, dependency, export or release-version behavior changes.
 
@@ -368,3 +368,11 @@ interface Note {
 - Version 0.9.0-rc.1 is a bounded audit candidate, not a claim that all release acceptance gates passed. Physical-device/DAW/assistive-technology gaps remain in the acceptance results and prevent final release qualification.
 - Progress has a localized accessible name/description; invalid detection fields are marked and exposed/focused on execution without discarding existing notes. Playback status announcements change only when the displayed status changes.
 - Both offline HTML variants require DecompressionStream for embedded assets. Firefox/WebKit engine CI supplements Chromium; no engine emulation is represented as physical Safari/iOS/Android certification.
+
+## Offline application information
+
+- Keep the app title, language switch and Help in the header. Use the desktop footer for the version, the app license and the configured GitHub link. At 820 CSS pixels or less hide the informational footer, preserving controls and operational notices.
+- Finish Help with a collapsed **アプリ情報 / About this app** section. Show the same release version, a UTC build timestamp and the original license. Keep the source address readable offline. A repository link opens only at the user's request.
+- Copy only the public app name, version, build time, variant and source revision when available. If clipboard access fails, offer the same text for manual copying. Never read the clipboard or include file paths or user input in this operation.
+- Test both languages with a keyboard, a narrow viewport and a clean offline browser. Verify the last line of the license is reachable, Escape closes Help and keyboard focus returns to the trigger.
+- Keep `src/app-info.json` aligned with `LICENSE`, the repository configuration and the actual distributed components. The builder reads these files locally through `scripts/expand-app-info.ps1`. Review the original attribution, license, notice, applicable source and distribution terms before changing a component or its recorded digest. Bundled text hashes use UTF-8 without BOM, trimmed and with LF line endings.

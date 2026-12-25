@@ -19,7 +19,7 @@ async function metadata(page) {
     assert.equal(await page.locator('main #' + id).count(), 0, id + ' removed from main');
   }
   assert.match(await page.locator('#buildVersion').textContent(), /^\d+\.\d+\.\d+$/);
-  assert.match(await page.locator('#builtAt').textContent(), /^\d{4}-\d\d-\d\dT/);
+  assert.match(await page.locator('#builtAt').textContent(), /^\d{4}-\d\d-\d\d \d\d:\d\d UTC$/);
   assert.equal((await page.locator('#dependencyCount').textContent()).trim(), '3');
 }
 async function main() {
@@ -41,9 +41,9 @@ async function main() {
         await page.waitForFunction(() => /^\d+\.\d+\.\d+$/.test(document.querySelector('#buildVersion').textContent));
         if (await page.locator('html').getAttribute('lang') !== language) await page.locator('#languageButton').click();
         assert.equal((await page.locator('[data-i18n="localBadge"]').textContent()).trim(), language === 'ja' ? '完全ローカル処理' : 'Fully local processing');
-        assert.equal(await page.locator('.local-badge').isVisible(), width > cfg.bp, label + ': local badge at initial width');
-        if (width > cfg.bp) await bounds(page.locator('.local-badge'), width, height, label, false);
-        assert.equal(await page.locator('body > footer').isVisible(), width > cfg.bp, label + ': initial footer');
+        assert.equal(await page.locator('.local-badge').isVisible(), page.viewportSize().width > 820 && (width > cfg.bp), label + ': local badge at initial width');
+        if (await page.locator('.local-badge').isVisible()) await bounds(page.locator('.local-badge'), width, height, label, false);
+        assert.equal(await page.locator('body > footer').isVisible(), page.viewportSize().width > 820, label + ': initial footer');
         assert.equal(await page.locator('[data-mobile-key="notes"]').isDisabled(), true);
         assert.equal(await page.locator('[data-mobile-key="export"]').isDisabled(), true);
         // Existing deterministic fixture generator: synthetic C4 waveform only.
@@ -61,15 +61,15 @@ async function main() {
         }
         for (const w of [cfg.bp+1, cfg.bp, width]) {
           await page.setViewportSize({width:w,height}); await settle(page);
-          assert.equal(await page.locator('body > footer').isVisible(), w > cfg.bp, label + ': footer resize');
+          assert.equal(await page.locator('body > footer').isVisible(), page.viewportSize().width > 820, label + ': footer resize');
           assert.equal(await page.locator(cfg.nav).isVisible(), w <= cfg.bp, label + ': functional bar');
-          assert.equal(await page.locator('.local-badge').isVisible(), w > cfg.bp, label + ': local badge after resize');
+          assert.equal(await page.locator('.local-badge').isVisible(), page.viewportSize().width > 820 && (w > cfg.bp), label + ': local badge after resize');
           if (w <= cfg.bp) await bounds(page.locator(cfg.nav), w, height, label);
         }
         await page.evaluate(() => scrollTo({left:0,top:0,behavior:'instant'})); await settle(page);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), label + ': page width');
         await page.locator('#helpButton').click();
-        const body = page.locator(cfg.body), details = page.locator(cfg.details);
+        const body = page.locator(cfg.body), details = page.locator('[data-bk-about]');
         const helpSpacing=await page.locator('#helpDialog .help-tips').evaluate(el=>{
           const css=getComputedStyle(el),previous=el.previousElementSibling;
           return {
@@ -82,18 +82,19 @@ async function main() {
         assert.equal(helpSpacing.shadow,'none',label+': supplemental help has no shadow');
         assert.ok(helpSpacing.gap>=0&&helpSpacing.gap<=16,label+': no excessive blank space before supplemental help '+JSON.stringify(helpSpacing));
         await metadata(page);
-        assert.ok(await body.evaluate(e => e.lastElementChild.classList.contains('help-build')), label + ': final Help child');
-        const hiddenBuild = cfg.hideBuild && width <= cfg.bp;
+        assert.ok(await body.evaluate(e => e.lastElementChild.matches('[data-bk-about]')), label + ': final Help child');
+        const hiddenBuild = false;
         assert.equal(await details.isVisible(), !hiddenBuild, label + ': preserve metadata visibility');
         if (!hiddenBuild) {
           assert.equal(await details.evaluate(e => e.open), false);
-          const summary = details.locator('summary');
+          const summary = details.locator(':scope > summary');
           await summary.scrollIntoViewIfNeeded(); await summary.focus(); await page.keyboard.press('Enter');
           assert.equal(await details.evaluate(e => e.open), true);
           assert.equal(await page.locator('#helpDialog').isVisible(), true, label + ': keyboard disclosure stays inside Help');
         }
         await body.evaluate(e => { e.scrollTop = e.scrollHeight; }); await settle(page);
-        const end = page.locator(hiddenBuild ? '[data-i18n="helpTouchBody"]' : cfg.end);
+        const end = page.locator('[data-bk-about] [data-bk-copy] [data-bk-'+language+']');
+        await end.scrollIntoViewIfNeeded();
         const last = await end.evaluate(el => {
           const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let node, last;
           while (node = walker.nextNode()) if (node.textContent.trim()) last = node;

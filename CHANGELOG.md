@@ -22,6 +22,9 @@
 
 ## Unreleased — acceptance evidence
 
+- Place the version and app license in the desktop footer. Make version details, source and the license available offline in Help on phones and desktops.
+- Add a version-only copy action with a manual fallback when clipboard access is denied.
+
 - Hide only the informational footer at the existing 600px phone workflow boundary and move the unchanged build disclosure to quiet final Help. Preserve functional tabs, local-processing copy, model/runtime behavior and modal scrolling; keep keyboard disclosure activation inside Help.
 
 - Reconcile final v0.9 automated audit and development-version publication evidence while retaining manual release gates.

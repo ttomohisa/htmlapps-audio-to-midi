@@ -208,7 +208,7 @@ function applyLanguage(){
  // Translate an active toast without restarting its dismissal timer.
  if($('#appToast').classList.contains('show')){if(!$('#appToastAction').hidden)$('#appToastAction').textContent=translate('undoEdit');const message=$('#appToastMessage');if(message.dataset.messageKey)message.textContent=translate(message.dataset.messageKey);}
  $('#languageButton').textContent=language==='ja'?'EN':'JA';$('#languageButton').setAttribute('aria-label',language==='ja'?'英語に切り替え':'Switch to Japanese');$('#languageButton').title = $('#languageButton').getAttribute('aria-label');
- document.title=language==='ja'?APP_CONFIG.nameJa:APP_CONFIG.name;$('#brandName').textContent=document.title;$('#footerName').textContent=document.title;render();
+ document.title=language==='ja'?APP_CONFIG.nameJa:APP_CONFIG.name;$('#brandName').textContent=document.title;render();
 }
 async function selectFiles(files,{recorded=false}={}){
  if(files.length!==1){if(files.length){state.inputError='multipleFiles';render();}return false;}
@@ -373,5 +373,5 @@ window.addEventListener('pagehide',event=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden){review.pause();recording.suspend();if(busy()){invalidate();restoreAnalysis();render();}}});
 window.addEventListener('beforeunload',event=>{if(recording.active()||recording.unsaved()||editor?.dirty()){event.preventDefault();event.returnValue='';}});
 window.addEventListener('pageshow',event=>{if(event.persisted)render();});
-$('#versionBadge').textContent='v'+APP_CONFIG.version;$('#buildVersion').textContent=APP_CONFIG.version;$('#builtAt').textContent=BUILD_MANIFEST.generatedAtUtc;$('#dependencyCount').textContent=BUILD_MANIFEST.dependencies.length;
+$('#dependencyCount').textContent=BUILD_MANIFEST.dependencies.length;
 applyLanguage();

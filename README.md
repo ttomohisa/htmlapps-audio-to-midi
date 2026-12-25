@@ -14,7 +14,7 @@ A privacy-focused, single-HTML app that turns short recordings into editable not
 
 GitHub Pages delivers the initial HTML. After it loads, recording, note detection, editing, playback and export run locally on your device. The model is included; no account or installation is required.
 
-[![Audio to MIDI showing a synthetic melody and detected notes](assets/screenshot.png)](https://ttomohisa.github.io/htmlapps-audio-to-midi/)
+[![Audio to MIDI showing the waveform above ten detected notes in the piano roll](assets/screenshot-en.png)](https://ttomohisa.github.io/htmlapps-audio-to-midi/)
 
 ## Features
 

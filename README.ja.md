@@ -14,7 +14,7 @@
 
 GitHub Pagesから最初のHTMLを読み込んだ後、録音・音符検出・編集・再生・保存は端末内で処理されます。モデルも内包しているため、インストールやアカウント登録は不要です。
 
-[![合成メロディーと検出した音符を表示したAudio to MIDIの画面](assets/screenshot-ja.png)](https://ttomohisa.github.io/htmlapps-audio-to-midi/)
+[![音声→MIDIで録音の波形と検出した10個の音符を見比べている画面](assets/screenshot.png)](https://ttomohisa.github.io/htmlapps-audio-to-midi/)
 
 ## 主な機能
 

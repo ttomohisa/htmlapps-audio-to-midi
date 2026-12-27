@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3 - 2026-12-27
+
+- The app name stays available as the main heading while you work.
+
 ## 1.0.2 — dependency maintenance (2026-11-19)
 
 - Update the embedded TensorFlow.js runtime from 3.21.0 to 4.22.0; keep Spotify Basic Pitch 1.0.1 and Tonejs MIDI 2.0.28 unchanged.

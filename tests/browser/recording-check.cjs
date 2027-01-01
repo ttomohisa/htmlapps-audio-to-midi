@@ -66,7 +66,8 @@ async function checkRecording(page,context,testInfo,{mobile=false}={}){
  await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await expect(page.locator('#appToast')).not.toHaveClass(/show/,{timeout:10000});
  await page.screenshot({path:testInfo.outputPath('recording-desktop-en.png')});await page.locator('#languageButton').click();await page.screenshot({path:testInfo.outputPath('recording-desktop-ja.png')});
  // Downloaded format must return through the ordinary file decoder and inference path.
- await page.locator('#audioFile').setInputFiles({name:recording.suggestedFilename(),mimeType:'audio/'+(recording.suggestedFilename().endsWith('m4a')?'mp4':recording.suggestedFilename().endsWith('ogg')?'ogg':'webm'),buffer:original});await expect(page.locator('body')).toHaveAttribute('data-phase','ready');await expect(page.locator('#sourceName')).toHaveText(recording.suggestedFilename());await expect(page.locator('#recordingResult')).not.toBeVisible();
+ await page.locator('#audioFile').setInputFiles({name:recording.suggestedFilename(),mimeType:'audio/'+(recording.suggestedFilename().endsWith('m4a')?'mp4':recording.suggestedFilename().endsWith('ogg')?'ogg':'webm'),buffer:original});
+ await page.locator('#appConfirmOk').click();await expect(page.locator('body')).toHaveAttribute('data-phase','ready');await expect(page.locator('#sourceName')).toHaveText(recording.suggestedFilename());await expect(page.locator('#recordingResult')).not.toBeVisible();
  expect(errors).toEqual([]);expect(requests).toEqual([]);
 }
 module.exports={instrumentMicrophone,checkRecording};

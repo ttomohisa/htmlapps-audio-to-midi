@@ -35,12 +35,48 @@ test('cancel during inference, change source, reject stale result and repeated c
  await page.locator('#analyzeButton').click();await phase(page,'no-notes');await expect(page.locator('#downloadButton')).toBeDisabled();
 });
 test('invalid replacement preserves result; reset cancellation and language keep state',async({page},testInfo)=>{
- await open(page);await upload(page,makeWav());await phase(page,'ready');await page.locator('#analyzeButton').click();await phase(page,'result');const count=await page.locator('#noteCount').textContent();
+ await open(page);
  const oversized=testInfo.outputPath('oversized.wav'),fd=fs.openSync(oversized,'w');fs.ftruncateSync(fd,50*1024*1024+1);fs.closeSync(fd);
- try{await page.locator('#audioFile').setInputFiles(oversized);}finally{fs.unlinkSync(oversized);}await phase(page,'result');await expect(page.locator('#inputError')).toBeVisible();await expect(page.locator('#downloadButton')).toBeEnabled();
- await page.locator('#languageButton').click();await expect(page.locator('#noteCount')).toHaveText(count);
+ const error=page.locator('#inputError'),language=page.locator('#languageButton');
+ const limit='Choose a file of 50 MiB or less.',limitJa='50 MiB以下のファイルを選んでください。';
+ try{
+  await page.locator('#audioFile').setInputFiles(oversized);await phase(page,'empty');
+  await expect(error).toHaveText(limit);await language.click();await expect(error).toHaveText(limitJa);
+  await upload(page,makeWav());await phase(page,'ready');await expect(error).toBeHidden();
+  await page.locator('#audioFile').setInputFiles(oversized);await expect(error).toHaveText(limitJa);
+  await page.locator('#analyzeButton').click();await phase(page,'result');const count=await page.locator('#noteCount').textContent();
+  await page.locator('#audioFile').setInputFiles(oversized);await phase(page,'result');
+  await expect(error).toHaveText(limitJa+'前の結果は保持しています。');
+  await language.click();await expect(error).toHaveText(limit+' The previous result has been kept.');
+  await expect(page.locator('#downloadButton')).toBeEnabled();await expect(page.locator('#noteCount')).toHaveText(count);
+ }finally{fs.unlinkSync(oversized);}
  await page.locator('#resetButton').click();await page.locator('#appConfirmCancel').click();await phase(page,'result');
  await page.locator('#resetButton').click();await page.locator('#appConfirmOk').click();await phase(page,'empty');
+});
+test('replacing unedited notes asks first and Cancel preserves the source, notes and history',async({page})=>{
+ await open(page);await upload(page,makeWav(),'original.wav');await phase(page,'ready');
+ await page.locator('#analyzeButton').click();await phase(page,'result');
+ const next=makeWav({duration:1,notes:[]}),rows=await page.locator('#noteRows').textContent();
+ await page.locator('#outputFilename').fill('my-notes');
+ await upload(page,next,'next.wav');
+ await expect(page.locator('#appConfirmTitle')).toHaveText('Replace the current audio?');
+ await page.keyboard.press('Escape');
+ await expect(page.locator('#sourceName')).toHaveText('original.wav');await expect(page.locator('#noteRows')).toHaveText(rows);
+ await expect(page.locator('#outputFilename')).toHaveValue('my-notes');await expect(page.locator('#downloadButton')).toBeEnabled();
+ await page.locator('#pitchUp').click();await page.locator('#undoNoteButton').click();
+ await expect(page.locator('#noteDirty')).toBeHidden();
+ const transfer=await page.evaluateHandle(bytes=>{
+  const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(bytes)],'next.wav',{type:'audio/wav'}));return dt;
+ },Array.from(next));
+ await page.locator('#dropZone').dispatchEvent('drop',{dataTransfer:transfer});await transfer.dispose();
+ await page.locator('#appConfirmCancel').click();await phase(page,'result');
+ await page.locator('#redoNoteButton').click();await expect(page.locator('#editPitch')).toHaveValue('C♯4');
+ await upload(page,next,'next.wav');await expect(page.locator('#appConfirmTitle')).toHaveText('Discard unsaved note edits?');
+ await page.locator('#appConfirmCancel').click();await page.locator('#undoNoteButton').click();
+ await expect(page.locator('#noteRows')).toHaveText(rows);
+ await upload(page,next,'next.wav');await page.locator('#appConfirmOk').click();await phase(page,'ready');
+ await expect(page.locator('#sourceName')).toHaveText('next.wav');await expect(page.locator('#noteRows')).toBeEmpty();
+ await expect(page.locator('#redoNoteButton')).toBeDisabled();await expect(page.locator('#downloadButton')).toBeDisabled();
 });
 test('decode failure after confirming replacement retains edited notes and source',async({page})=>{
  await open(page);await upload(page,makeWav(),'kept.wav');await phase(page,'ready');
@@ -114,6 +150,40 @@ test('phone header scrolls away while mobile tabs stay fixed and desktop header 
  await page.evaluate(()=>window.scrollTo({top:400,behavior:'instant'}));
  await expect.poll(()=>page.locator('.app-header').evaluate(el=>el.getBoundingClientRect().top)).toBe(0);
 });
+async function expectMobileResult(page){
+ await expect(page.locator('[data-mobile-key="notes"]')).toHaveAttribute('aria-current','page');
+ await expect.poll(()=>page.evaluate(()=>{
+  const note=document.querySelector('#pianoRoll .selected')?.getBoundingClientRect();
+  return !!note&&note.top>=0&&note.bottom<=document.querySelector('#mobileBottomBar').getBoundingClientRect().top;
+ })).toBe(true);
+}
+test('Analyze and progress are in view, and phones open Notes only for a nonempty result',async({page,context})=>{
+ await context.setOffline(true);await page.setViewportSize({width:1360,height:900});await open(page);
+ await upload(page,makeWav({duration:1,notes:[]}),'silence.wav');await phase(page,'ready');
+ for(const [width,height] of [[1360,900],[390,720]]){
+  await page.setViewportSize({width,height});
+  for(let i=0;i<2;i++){
+   expect(await page.evaluate(()=>scrollY)).toBe(0);
+   await expect(page.locator('#analyzeButton')).toBeInViewport({ratio:1});
+   await expect(page.locator('.status-panel')).toBeInViewport({ratio:1});
+   if(width===390){
+    const status=await page.locator('.status-panel').boundingBox(),bar=await page.locator('#mobileBottomBar').boundingBox();
+    expect(status.y+status.height).toBeLessThan(bar.y);
+   }
+   await page.locator('#languageButton').click();
+  }
+ }
+ await page.locator('#analyzeButton').click();await phase(page,'no-notes');
+ await expect(page.locator('[data-mobile-key="input"]')).toHaveAttribute('aria-current','page');
+ await upload(page,makeWav());await phase(page,'ready');
+ await page.locator('#analyzeButton').click();await expect(page.locator('#progressBar')).toBeInViewport();
+ await phase(page,'result');await expectMobileResult(page);
+ await expect(page.locator('#reviewTitle')).toBeFocused();
+ await page.locator('[data-mobile-key="input"]').click();
+ await page.locator('#analyzeButton').click();await page.locator('#cancelButton').click();await phase(page,'result');
+ await expect(page.locator('[data-mobile-key="input"]')).toHaveAttribute('aria-current','page');
+ expect(page.audioErrors).toEqual([]);
+});
 test('320px bilingual layout, help scroll, keyboard and stereo input',async({page},testInfo)=>{
  await page.setViewportSize({width:320,height:640});await open(page);await upload(page,makeWav({sampleRate:48000,channels:2}), '長いファイル名'.repeat(12)+'.wav');await phase(page,'ready');
  // Establish a desktop viewport, then analyze while that same Notes view is hidden.
@@ -121,7 +191,9 @@ test('320px bilingual layout, help scroll, keyboard and stereo input',async({pag
  for(let i=0;i<2;i++){
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();await page.locator('#helpButton').click();await expect(page.locator('#helpDialog')).toBeVisible();await page.locator('#licensesDetails').scrollIntoViewIfNeeded();await page.keyboard.press('Escape');await expect(page.locator('#helpDialog')).not.toBeVisible();await page.locator('#languageButton').click();
  }
- await page.locator('#analyzeButton').focus();await page.keyboard.press('Enter');await phase(page,'result');await page.locator('[data-mobile-key="export"]').click();await expect(page.locator('#noteRows')).toContainText('C4 (60)');
+ await page.locator('#analyzeButton').focus();await page.keyboard.press('Enter');await phase(page,'result');
+ await expectMobileResult(page);await expect(page.locator('#pianoScroll')).toBeFocused();
+ await page.locator('[data-mobile-key="export"]').click();await expect(page.locator('#noteRows')).toContainText('C4 (60)');
  await page.screenshot({path:testInfo.outputPath('mobile-result.png'),fullPage:true});
  // A hidden Notes page must also recover its selected pitch when returning to desktop.
  await page.setViewportSize({width:1360,height:900});
@@ -164,7 +236,8 @@ for(const variant of ['index.html','index.self-extract.html'])test(`${variant}: 
  await context.setOffline(true);await open(page,variant);await upload(page,makeWav({sampleRate:48000,channels:2}));await phase(page,'ready');await expect(page.locator('#playbackMode option[value="synth"]')).toHaveJSProperty('disabled',true);
  await page.locator('#analyzeButton').click();await phase(page,'result');await require('./review-check.cjs').checkReview(page,testInfo);
  const saved=page.waitForEvent('download');await page.locator('#downloadButton').click();const {notes}=midiNotes(fs.readFileSync(await (await saved).path()));expect(notes.some(n=>n.pitch===60&&Math.abs(n.start-.25)<.05&&Math.abs(n.end-2.25)<.05)).toBeTruthy();
- await page.locator('#playButton').click();await expect(page.locator('#reviewCard')).toHaveAttribute('data-playback','playing');await upload(page,makeWav({duration:1,notes:[]}),'new.wav');await phase(page,'ready');await expect(page.locator('#reviewCard')).toHaveAttribute('data-playback','stopped');await expect(page.locator('#reviewCard')).toHaveAttribute('data-active-sources','0');await expect(page.locator('#pianoRoll [data-note-id]')).toHaveCount(0);await expect(page.locator('#downloadButton')).toBeDisabled();
+ await page.locator('#playButton').click();await expect(page.locator('#reviewCard')).toHaveAttribute('data-playback','playing');await upload(page,makeWav({duration:1,notes:[]}),'new.wav');
+ await page.locator('#appConfirmOk').click();await phase(page,'ready');await expect(page.locator('#reviewCard')).toHaveAttribute('data-playback','stopped');await expect(page.locator('#reviewCard')).toHaveAttribute('data-active-sources','0');await expect(page.locator('#pianoRoll [data-note-id]')).toHaveCount(0);await expect(page.locator('#downloadButton')).toBeDisabled();
  await page.locator('#playButton').click();await expect(page.locator('#reviewCard')).toHaveAttribute('data-playback','playing');await page.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));await expect(page.locator('#reviewCard')).toHaveAttribute('data-playback','paused');await expect(page.locator('#reviewCard')).toHaveAttribute('data-active-sources','0');
  await page.reload();await phase(page,'empty');await expect(page.locator('#playButton')).toBeDisabled();expect(page.audioErrors).toEqual([]);
 });

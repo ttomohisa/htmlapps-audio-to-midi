@@ -9,8 +9,8 @@ const {makeWav}=require('../fixtures.cjs');
 
 const variants=['index.html','index.self-extract.html','deployed'];
 const copy={
- en:{empty:'Ready when you are',emptyHint:'Choose a short audio file to begin.',emptyFile:/empty.*Choose/,error:'Could not finish',decode:/valid WAV or MP3/,noNotes:'No notes detected',noNotesHint:/clearer, louder recording/,help:'How to use & notes'},
- ja:{empty:'音声を選んで始めましょう',emptyHint:'短い音声ファイルを選んでください。',emptyFile:/空のファイル.*音声/,error:'処理を完了できませんでした',decode:/正常なWAVまたはMP3/,noNotes:'音符が見つかりませんでした',noNotesHint:/雑音の少ない環境/,help:'使い方と注意事項'}
+ en:{empty:'Ready when you are',emptyHint:'Choose a short audio file to begin.',emptyFile:/empty.*Choose/,duration:/between 0\.5 and 60\.0 seconds/,decode:/valid WAV or MP3/,noNotes:'No notes detected',noNotesHint:/clearer, louder recording/,help:'How to use & notes'},
+ ja:{empty:'音声を選んで始めましょう',emptyHint:'短い音声ファイルを選んでください。',emptyFile:/空のファイル.*音声/,duration:/0\.5秒以上、60\.0秒以下/,decode:/正常なWAVまたはMP3/,noNotes:'音符が見つかりませんでした',noNotesHint:/雑音の少ない環境/,help:'使い方と注意事項'}
 };
 const phase=(page,value)=>expect(page.locator('body')).toHaveAttribute('data-phase',value,{timeout:90000});
 const upload=(page,buffer,name)=>page.locator('#audioFile').setInputFiles({name,mimeType:'audio/wav',buffer});
@@ -195,13 +195,20 @@ for(const variant of variants){
    await phase(page,'empty');await expect(page.locator('#statusText')).toHaveText(text.empty);await expect(page.locator('#statusHint')).toHaveText(text.emptyHint);
    await expect(page.locator('#analyzeButton')).toBeDisabled();await expect(page.locator('#downloadButton')).toBeDisabled();
   });
-  await upload(page,Buffer.alloc(0),'empty.wav');
-  await bilingual(page,async text=>{await phase(page,'empty');await expect(page.locator('#inputError')).toHaveText(text.emptyFile);});
-  await upload(page,Buffer.from('Synthetic invalid WAV fixture'),'broken.wav');await phase(page,'error');
-  await bilingual(page,async text=>{
-   await expect(page.locator('#statusText')).toHaveText(text.error);await expect(page.locator('#statusHint')).toHaveText(text.decode);
-   await expect(page.locator('#downloadButton')).toBeDisabled();
-  });
+  for(const [name,buffer,reason] of [
+   ['empty.wav',Buffer.alloc(0),'emptyFile'],
+   ['short.wav',makeWav({duration:.4,sampleRate:8000,notes:[]}),'duration'],
+   ['broken.wav',Buffer.from('Synthetic invalid WAV fixture'),'decode']
+  ]){
+   await upload(page,buffer,name);
+   await bilingual(page,async text=>{
+    const error=page.locator('#dropZone + #inputError');
+    await expect(error).toHaveText(text[reason]);
+    await expect(error).toBeInViewport({ratio:1});
+    await phase(page,'empty');await expect(page.locator('#statusText')).toHaveText(text.empty);
+    await expect(page.locator('#analyzeButton')).toBeDisabled();await expect(page.locator('#downloadButton')).toBeDisabled();
+   });
+  }
   await upload(page,makeWav({duration:1,notes:[]}),'silence.wav');await phase(page,'ready');
   await expect(page.locator('#inputError')).toBeHidden();
   await page.locator('#analyzeButton').click();await phase(page,'no-notes');
@@ -216,6 +223,8 @@ for(const variant of variants){
    {pitch:67,start:2.6,end:3.3},{pitch:64,start:3.45,end:4.15},{pitch:62,start:4.3,end:5},{pitch:60,start:5.15,end:6.15}
   ]});
   await upload(page,melody,'melody-sketch.wav');await phase(page,'ready');
+  await expect(page.locator('#analyzeButton')).toBeInViewport({ratio:1});
+  await expect(page.locator('.status-panel')).toBeInViewport({ratio:1});
   await tabTo(page,'#analyzeButton');await page.keyboard.press('Enter');await phase(page,'result');
   for(const pitch of ['C4 (60)','D4 (62)','E4 (64)','G4 (67)'])await expect(page.locator('#noteRows')).toContainText(pitch);
   const count=Number(await page.locator('#noteCount').textContent());expect(count).toBeGreaterThanOrEqual(7);
@@ -267,7 +276,8 @@ for(const variant of variants){
   await page.setViewportSize({width:1360,height:900});
   // Long source names are inspected on input/review pages without more inference.
   const longName='長いメロディーの録音ファイル名-'.repeat(10)+'synthetic.wav';
-  await upload(page,melody,longName);await phase(page,'ready');await expect(page.locator('#sourceName')).toHaveText(longName);
+  await upload(page,melody,longName);
+  await page.locator('#appConfirmOk').click();await phase(page,'ready');await expect(page.locator('#sourceName')).toHaveText(longName);
   for(const width of [320,360,390]){
    await page.setViewportSize({width,height:640});
    await bilingual(page,async()=>{

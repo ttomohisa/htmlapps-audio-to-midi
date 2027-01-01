@@ -9,6 +9,7 @@ function harness({translate=key=>key}={}){
   set textContent(value){this.textWrites++;this._textContent=String(value);}
   setAttribute(key,value){this.attrs[key]=String(value);if(key.startsWith('data-'))this.dataset[key.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=String(value);}
   getAttribute(key){return this.attrs[key]??null;}
+  removeAttribute(key){delete this.attrs[key];}
   append(...children){this.children.push(...children);}
   replaceChildren(...children){this.replacements++;this.children=children.flatMap(child=>child.name==='fragment'?child.children:[child]);}
   querySelectorAll(selector){const result=[];const matches=el=>selector==='[data-note-id]'?el.dataset.noteId!==undefined:selector==='.playhead'?(el.attrs.class||'').split(' ').includes('playhead'):el.name===selector;const visit=el=>{for(const child of el.children){if(matches(child))result.push(child);visit(child);}};visit(this);return result;}
@@ -65,6 +66,30 @@ test('ordinary progress renders preserve editor drafts and exact model; playback
  const heads=h.get('reviewCard').querySelectorAll('.playhead');assert.equal(heads.length,2);for(const head of heads)assert.equal(+head.getAttribute('x1'),16000);
 });
 
+test('rounded time fields preserve exact untouched endpoints and split midpoint',()=>{
+ const h=harness(),{buffer}=fixture(3);
+ const note={id:'one',pitchMidi:60,startSeconds:.25541950113378686,endSeconds:2.26522947845805};
+ h.review.setSession(buffer,[note]);h.review.setEditing({enabled:true});
+ assert.deepEqual(['editStart','editEnd','splitSeconds'].map(id=>h.get(id).value),['0.255','2.265','1.260']);
+ h.get('editPitch').value='D4';h.get('applyNoteButton').fire('click');
+ assert.equal(h.edits.at(-1).patch.startSeconds,note.startSeconds);
+ assert.equal(h.edits.at(-1).patch.endSeconds,note.endSeconds);
+ h.get('editStart').value='0.123456789';h.get('applyNoteButton').fire('click');
+ assert.equal(h.edits.at(-1).patch.startSeconds,.123456789);
+ assert.equal(h.edits.at(-1).patch.endSeconds,note.endSeconds);
+ h.get('splitNoteButton').fire('click');
+ assert.equal(h.edits.at(-1).seconds,note.startSeconds+(note.endSeconds-note.startSeconds)/2);
+ h.get('splitSeconds').value='1.23456789';h.get('splitNoteButton').fire('click');
+ assert.equal(h.edits.at(-1).seconds,1.23456789);
+ for(const [startSeconds,endSeconds] of [[.1001,.1002],[.1008,.1009]]){
+  h.review.setSession(buffer,[{...note,startSeconds,endSeconds}]);
+  const split=h.get('splitSeconds');
+  assert.ok(+split.min<=+split.value&&+split.value<=+split.max);
+  h.get('splitNoteButton').fire('click');
+  assert.equal(h.edits.at(-1).seconds,startSeconds+(endSeconds-startSeconds)/2);
+ }
+});
+
 test('transport live status changes only for a new status or translation, not playback ticks',()=>{
  let language='en';const h=harness({translate:key=>`${language}:${key}`}),{buffer,notes}=fixture(4);
  h.review.setSession(buffer,notes);const status=h.get('transportStatus'),initialWrites=status.textWrites;
@@ -85,7 +110,7 @@ test('hidden/mobile resize, note replacement, reset and dispose reject stale vis
  const h=harness(),{buffer,notes}=fixture();h.piano.clientWidth=0;h.piano.clientHeight=0;h.review.setSession(buffer,notes);assert.equal(h.svg.children.length,0);
  h.piano.clientWidth=260;h.piano.clientHeight=264;h.review.reveal();h.flush();assert.ok(h.svg.children.length>0);assert.ok(h.piano.scrollTop>0);
  h.review.select('last');const changed=notes.map(n=>n.id==='last'?Object.freeze({...n,pitchMidi:0,startSeconds:40,endSeconds:41}):n);h.review.setSession(buffer,changed);h.flush();
- const selected=h.svg.querySelectorAll('[data-note-id]').find(n=>n.dataset.noteId==='last');assert.ok(selected);assert.equal(selected.dataset.pitch,'0');assert.equal(h.get('editStart').value,'40');assert.ok(h.piano.scrollTop>2500);
+ const selected=h.svg.querySelectorAll('[data-note-id]').find(n=>n.dataset.noteId==='last');assert.ok(selected);assert.equal(selected.dataset.pitch,'0');assert.equal(h.get('editStart').value,'40.000');assert.ok(h.piano.scrollTop>2500);
  h.piano.fire('scroll');assert.equal(h.frames.size,1);h.review.setSession(null,[]);assert.equal(h.frames.size,0);h.flush();assert.equal(h.svg.children.length,0);assert.equal(h.waveform.children.length,0);
  h.review.setSession(buffer,notes);h.piano.fire('scroll');h.review.dispose();assert.equal(h.frames.size,0);assert.equal(h.disconnected(),true);
 });

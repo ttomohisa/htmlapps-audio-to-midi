@@ -31,7 +31,8 @@ for(const variant of ['index.html','index.self-extract.html','deployed'])test(`$
  for(const width of [320,360,390]){await page.setViewportSize({width,height:760});await page.locator('[data-mobile-key="export"]').click();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect((await page.locator('#outputFormat').boundingBox()).height).toBeGreaterThanOrEqual(44);}
  await page.locator('#languageButton').click();await page.screenshot({path:info.outputPath('mobile-csv-export.png'),fullPage:true});
  await page.setViewportSize({width:1360,height:900});
- await page.locator('#audioFile').setInputFiles({name:'silent.wav',mimeType:'audio/wav',buffer:makeWav({notes:[]})});await phase(page,'ready');await expect(page.locator('#outputFormat')).toHaveValue('csv');await expect(page.locator('#downloadButton')).toBeDisabled();await page.locator('#analyzeButton').click();await phase(page,'no-notes');await expect(page.locator('#downloadButton')).toBeDisabled();
+ await page.locator('#audioFile').setInputFiles({name:'silent.wav',mimeType:'audio/wav',buffer:makeWav({notes:[]})});
+ await page.locator('#appConfirmOk').click();await phase(page,'ready');await expect(page.locator('#outputFormat')).toHaveValue('csv');await expect(page.locator('#downloadButton')).toBeDisabled();await page.locator('#analyzeButton').click();await phase(page,'no-notes');await expect(page.locator('#downloadButton')).toBeDisabled();
  await page.locator('#resetButton').click();await page.locator('#appConfirmOk').click();await phase(page,'empty');await expect(page.locator('#outputFormat')).toHaveValue('mid');
  await info.attach('edited-notes-csv',{body:csv.bytes,contentType:'text/csv'});await info.attach('edited-notes-midi',{body:midi.bytes,contentType:'audio/midi'});
  expect(errors).toEqual([]);expect(requests).toEqual([]);

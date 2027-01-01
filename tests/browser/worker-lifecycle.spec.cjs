@@ -133,7 +133,8 @@ for(const variant of variants){
   // A completed model survives an idle source replacement, but old notes/export do not.
   // Both change events occur in one task, before either async permission
   // continuation runs. The latest selection alone must install its source.
-  await selectSameTick(page,[fixture('superseded-F4.wav',65),fixture('replacement-D4.wav',62)]);await phase(page,'ready');
+  await selectSameTick(page,[fixture('superseded-F4.wav',65),fixture('replacement-D4.wav',62)]);
+  await page.locator('#appConfirmOk').click();await phase(page,'ready');
   await expect(page.locator('#sourceName')).toHaveText('replacement-D4.wav');
   await expect(page.locator('#downloadButton')).toBeDisabled();await expect(page.locator('#noteRows .note-row')).toHaveCount(0);
   expect((await snapshot(page)).live).toEqual([1]);
@@ -162,6 +163,7 @@ for(const variant of variants){
   expect(probe.responses.filter(response=>response.phase==='complete')).toHaveLength(4);
   // An invalid new source preserves the score and the idle model.
   await page.locator('#audioFile').setInputFiles({name:'corrupt-replacement.wav',mimeType:'audio/wav',buffer:makeWav().subarray(0,12)});
+  await page.locator('#appConfirmOk').click();
   await phase(page,'result');await expect(page.locator('#inputError')).toBeVisible();
   expect(await notes(page)).toEqual(replacement);
   await expect(page.locator('#downloadButton')).toBeEnabled();
@@ -238,7 +240,8 @@ for(const variant of variants){
   }
   await emit(page,reused.workerId,complete(reused.jobId,64));await phase(page,'result');
   // Idle replacement also keeps the worker, with a new source/job boundary.
-  await page.locator('#audioFile').setInputFiles(fixture('final-G4.wav',67));await phase(page,'ready');
+  await page.locator('#audioFile').setInputFiles(fixture('final-G4.wav',67));
+  await page.locator('#appConfirmOk').click();await phase(page,'ready');
   await page.locator('#analyzeButton').click();const latest=await posted(page,4);await phase(page,'analyzing');
   expect(latest.workerId).toBe(reused.workerId);expect(latest.modelJson).toBe(false);
   await emit(page,latest.workerId,complete(reused.jobId,21));await phase(page,'analyzing');

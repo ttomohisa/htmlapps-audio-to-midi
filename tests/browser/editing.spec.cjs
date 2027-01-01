@@ -9,14 +9,32 @@ function readMidi(bytes){const midi=parseMidi(bytes),active=new Map(),result=[];
 for(const variant of ['index.html','index.self-extract.html','deployed'])test(`${variant}: edit detected notes, validate fields, undo deletion and export current MIDI`,async({page,context},info)=>{
  test.skip(variant==='deployed'&&!process.env.PREVIEW_URL,'Preview URL not supplied');
  const observed=await setup(page,context,variant);const original=await notes(page);expect(original.length).toBeGreaterThan(0);
+ const {start,end}=original[0];
+ for(const [selector,seconds] of [['#editStart',start],['#editEnd',end],['#splitSeconds',start+(end-start)/2]]){
+  await expect(page.locator(selector)).toHaveValue(seconds.toFixed(3));
+ }
+ await page.locator('#applyNoteButton').click();expect(await notes(page)).toEqual(original);
+ await expect(page.locator('#noteDirty')).toBeHidden();await expect(page.locator('#undoNoteButton')).toBeDisabled();
+ await page.locator('#editPitch').fill('D4');await page.locator('#editPitch').press('Enter');
+ expect((await notes(page))[0]).toMatchObject({pitch:62,start,end});
+ await page.locator('#undoNoteButton').click();expect(await notes(page)).toEqual(original);
  await page.locator('#pitchUp').click();let current=await notes(page);expect(current[0].pitch).toBe(original[0].pitch+1);
  await page.locator('#startLater').click();current=await notes(page);expect(current[0].start).toBeCloseTo(original[0].start+.05,9);await expect(page.locator('#noteDirty')).toBeVisible();
  await page.locator('#editPitch').fill('Db4');await page.locator('#editStart').fill('0.333333');await page.locator('#editEnd').fill('1.75');await page.locator('#applyNoteButton').click();current=await notes(page);expect(current[0]).toMatchObject({pitch:61,start:.333333,end:1.75});
  for(const [field,value] of [['editPitch','128'],['editPitch','C99'],['editStart',''],['editStart','2'],['editEnd','9']]){
   await page.locator('#editPitch').fill('Db4');await page.locator('#editStart').fill('0.333333');await page.locator('#editEnd').fill('1.75');await page.locator('#'+field).fill(value);await page.locator('#applyNoteButton').click();await expect(page.locator('#noteEditError')).toBeVisible();expect(await notes(page)).toEqual(current);
+  for(const id of ['editPitch','editStart','editEnd']){
+   const invalid=field==='editPitch'?id==='editPitch':id!=='editPitch';
+   await expect(page.locator('#'+id)).toHaveAttribute('aria-invalid',String(invalid));
+   const description=await page.locator('#'+id).getAttribute('aria-describedby');
+   expect((description||'').split(' ').includes('noteEditError')).toBe(invalid);
+  }
  }
  await page.locator('#addNoteButton').click();await expect(page.locator('#noteOrigin')).toContainText(/Manually|手動/);await page.locator('#editPitch').fill('G4');await page.locator('#editStart').fill('0.4');await page.locator('#editEnd').fill('1.6');await page.locator('#applyNoteButton').click();current=await notes(page);expect(current.some(n=>n.pitch===67&&n.start===.4)).toBe(true);
- await page.locator('#deleteNoteButton').click();expect((await notes(page)).length).toBe(current.length-1);await page.locator('#appToastAction').click();expect(await notes(page)).toEqual(current);
+ await page.locator('#deleteNoteButton').click();expect((await notes(page)).length).toBe(current.length-1);
+ await page.locator('#languageButton').click();await expect(page.locator('#appToastAction')).toHaveText('削除を元に戻す');
+ await page.locator('#languageButton').click();await expect(page.locator('#appToastAction')).toHaveText('Undo deletion');
+ await page.locator('#appToastAction').click();expect(await notes(page)).toEqual(current);
  await page.locator('#outputFilename').fill('編集したメロディー');const saved=page.waitForEvent('download');await page.locator('#downloadButton').click();const d=await saved;expect(d.suggestedFilename()).toBe('編集したメロディー.mid');const decoded=readMidi(fs.readFileSync(await d.path()));expect(decoded.length).toBe(current.length);for(const n of current)expect(decoded.some(x=>x.pitch===n.pitch&&Math.abs(x.start-n.start)<.0011&&Math.abs(x.end-n.end)<.0011)).toBe(true);await expect(page.locator('#noteDirty')).not.toBeVisible();
  await page.locator('#pitchUp').click();await expect(page.locator('#noteDirty')).toBeVisible();
  await expect(page.locator('#appToast')).not.toHaveClass(/show/,{timeout:10000});await page.setViewportSize({width:1360,height:900});await page.locator('#noteEditor').scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('desktop-note-editor.png'),fullPage:false});

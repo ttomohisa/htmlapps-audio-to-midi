@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4 - 2027-01-01
+
+- Show file errors beside the picker and mention a retained result only when one exists.
+- Keep Analyze and progress near the selected file. On phones, open Notes when analysis finds notes.
+- Ask before replacing even unedited notes with a new file. Keep the source, notes and history on cancellation or invalid input.
+- Display start, end and split times to three decimal places while preserving untouched values. Mark pitch and timing errors separately.
+- Keep the correct Undo action for deletions and cleanup when switching languages.
+
 ## 1.0.3 - 2026-12-27
 
 - The app name stays available as the main heading while you work.

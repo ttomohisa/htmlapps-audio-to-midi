@@ -608,6 +608,10 @@
     /* The mobile bottom navigation stays fixed, but the header scrolls away. */
     .app-header { position: static; }
     body.has-audio-input .page-intro { display: none; }
+    /* Keep the selected pitch above the bottom bar when Notes opens. */
+    .transport { gap:6px; padding-bottom:8px; }
+    .transport .control-field { grid-template-columns:auto minmax(0,1fr); align-items:center; gap:10px; }
+    .timeline-toolbar { margin-top:8px; }
     body.has-mobile-bottom-bar {
       padding-bottom: calc(var(--app-mobile-bottom-bar-height) + env(safe-area-inset-bottom));
     }
@@ -855,9 +859,10 @@
         <div class="drop-zone" id="dropZone">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v4h14v-4"/></svg>
           <label for="audioFile" data-i18n="chooseFile">Choose audio or drop it here</label><br>
-          <input id="audioFile" type="file" accept=".wav,.mp3,.m4a,.aac,.ogg,.flac,.webm,audio/*" aria-describedby="formatHint">
+          <input id="audioFile" type="file" accept=".wav,.mp3,.m4a,.aac,.ogg,.flac,.webm,audio/*" aria-describedby="formatHint inputError">
           <p class="muted" id="formatHint" data-i18n="formatHint">WAV / MP3. Other audio formats depend on your browser.</p>
         </div>
+        <p id="inputError" role="alert" hidden></p>
         <section class="recording-panel" aria-labelledby="recordingTitle" id="recordingPanel" data-recording="idle">
           <h3 id="recordingTitle" data-i18n="recordingTitle">Or record a melody</h3>
           <p class="muted" data-i18n="recordingHint">Microphone access starts only when you press Record. Up to 59 seconds.</p>
@@ -872,7 +877,14 @@
             <details class="recording-export"><summary data-i18n="saveRecordingOptional">Save original recording (optional)</summary><label class="export-field" for="recordingFilename"><span class="export-label" data-i18n="recordingFilename">Recording filename</span><span class="filename-control"><input class="filename-input" id="recordingFilename" maxlength="120" autocomplete="off" spellcheck="false"><span class="filename-extension" id="recordingExtension">.webm</span></span></label><button type="button" class="button" id="downloadRecording" data-i18n="downloadRecording">Download recording</button></details>
           </div>
         </section>
-        <p id="inputError" role="alert" hidden></p>
+        <div class="button-row">
+          <button id="analyzeButton" class="button primary" type="button" disabled data-i18n="analyze">Analyze audio</button>
+          <button id="cancelButton" class="button" type="button" hidden data-i18n="cancel">Cancel</button>
+          <button id="resetButton" class="button" type="button" disabled data-i18n="reset">Reset</button>
+        </div>
+        <div class="status-panel" role="status" aria-live="polite" aria-atomic="true">
+          <p id="statusText"></p><progress id="progressBar" aria-labelledby="statusText" aria-describedby="statusHint" max="1" value="0" hidden></progress><p id="statusHint" class="muted"></p>
+        </div>
         <section class="detection-settings" aria-labelledby="detectionSettingsTitle">
           <h3 id="detectionSettingsTitle" data-i18n="detectionSettingsTitle">Note detection</h3>
           <label class="control-field" for="sensitivityPreset"><span data-i18n="sensitivityPreset">Sensitivity</span><select id="sensitivityPreset" aria-describedby="detectionSettingsHint"><option value="fewer" data-i18n="presetFewer">Fewer notes</option><option value="standard" selected data-i18n="presetStandard">Standard</option><option value="more" data-i18n="presetMore">More notes</option><option value="custom" data-i18n="presetCustom">Custom</option></select></label>
@@ -889,19 +901,11 @@
           </details>
           <p class="input-error" id="detectionSettingsError" role="alert" hidden></p>
         </section>
-        <div class="button-row">
-          <button id="analyzeButton" class="button primary" type="button" disabled data-i18n="analyze">Analyze audio</button>
-          <button id="cancelButton" class="button" type="button" hidden data-i18n="cancel">Cancel</button>
-          <button id="resetButton" class="button" type="button" disabled data-i18n="reset">Reset</button>
-        </div>
-        <div class="status-panel" role="status" aria-live="polite" aria-atomic="true">
-          <p id="statusText"></p><progress id="progressBar" aria-labelledby="statusText" aria-describedby="statusHint" max="1" value="0" hidden></progress><p id="statusHint" class="muted"></p>
-        </div>
         <p class="compact-note" data-i18n="privacyNote">Your audio stays on this device. The model is included in this HTML.</p>
       </section>
       <section class="workspace review-card app-mobile-page" id="reviewCard" aria-labelledby="reviewTitle">
         <span class="step" data-i18n="stepReview">02 / REVIEW</span>
-        <h2 id="reviewTitle" data-i18n="reviewTitle">See and compare the notes</h2>
+        <h2 id="reviewTitle" tabindex="-1" data-i18n="reviewTitle">See and compare the notes</h2>
         <p class="muted" data-i18n="reviewHint">Compare the original recording with a simple synthesized preview. Notes are read-only in this version.</p>
         <div class="transport" data-i18n-aria-label="playbackControls">
           <label class="control-field"><span data-i18n="playbackSource">Listen to</span><select id="playbackMode"><option value="original" data-i18n="originalAudio">Original audio</option><option value="synth" data-i18n="synthAudio">Synthesized notes</option></select></label>
@@ -931,16 +935,16 @@
             </div>
             <div class="note-edit-fields">
               <div class="note-edit-field">
-                <label class="control-field" for="editPitch"><span data-i18n="editPitch">Pitch</span><span class="note-edit-value"><input id="editPitch" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="editPitchHint noteEditError" disabled></span></label>
+                <label class="control-field" for="editPitch"><span data-i18n="editPitch">Pitch</span><span class="note-edit-value"><input id="editPitch" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="editPitchHint" disabled></span></label>
                 <div class="note-step-controls"><button class="button" type="button" id="pitchDown" data-i18n-aria-label="pitchDown" disabled>−1</button><button class="button" type="button" id="pitchUp" data-i18n-aria-label="pitchUp" disabled>+1</button></div>
                 <p class="note-edit-hint" id="editPitchHint" data-i18n="editPitchHint">C4 = MIDI 60 · C−1–G9 / 0–127</p>
               </div>
               <div class="note-edit-field">
-                <label class="control-field" for="editStart"><span data-i18n="editStart">Start</span><span class="note-edit-value"><input id="editStart" type="number" min="0" step="any" inputmode="decimal" aria-describedby="noteEditError" disabled><span class="note-edit-unit">s</span></span></label>
+                <label class="control-field" for="editStart"><span data-i18n="editStart">Start</span><span class="note-edit-value"><input id="editStart" type="number" min="0" step="any" inputmode="decimal" disabled><span class="note-edit-unit">s</span></span></label>
                 <div class="note-step-controls"><button class="button" type="button" id="startEarlier" data-i18n-aria-label="startEarlier" disabled>−0.05</button><button class="button" type="button" id="startLater" data-i18n-aria-label="startLater" disabled>+0.05</button></div>
               </div>
               <div class="note-edit-field">
-                <label class="control-field" for="editEnd"><span data-i18n="editEnd">End</span><span class="note-edit-value"><input id="editEnd" type="number" min="0" step="any" inputmode="decimal" aria-describedby="noteEditError" disabled><span class="note-edit-unit">s</span></span></label>
+                <label class="control-field" for="editEnd"><span data-i18n="editEnd">End</span><span class="note-edit-value"><input id="editEnd" type="number" min="0" step="any" inputmode="decimal" disabled><span class="note-edit-unit">s</span></span></label>
                 <div class="note-step-controls"><button class="button" type="button" id="endEarlier" data-i18n-aria-label="endEarlier" disabled>−0.05</button><button class="button" type="button" id="endLater" data-i18n-aria-label="endLater" disabled>+0.05</button></div>
               </div>
             </div>
@@ -1055,6 +1059,7 @@
       <details class="help-tips">
         <summary data-i18n="helpMore">操作の補足</summary>
         <ul>
+          <li data-i18n="helpReplace"></li>
           <li data-i18n="helpRecording"></li>
           <li data-i18n="helpEditing"></li>
           <li data-i18n="helpDetection"></li>

@@ -21,14 +21,15 @@ test('100 active replacement/cancel cycles release workers without retaining URL
 });
 test('worker response requires matching source generation, worker and job ID',()=>{
  const handler=source.slice(source.indexOf('activeWorker.onmessage=event=>{'),source.indexOf('  activeWorker.onerror='));
- let renders=0;const activeWorker={};const generation=core.createGeneration();const token=generation.next();
- const context={activeWorker,worker:activeWorker,generation,token,state:{phase:'analyzing',duration:2,notes:[]},render:()=>renders++,previousCount:0,editor:null,editRevision:0,editError:null,core,AudioMidiEditing:require('../src/editing-core.js'),restoreAnalysis:()=>{},stopWorker:()=>{}};
+ let renders=0,results=0;const activeWorker={};const generation=core.createGeneration();const token=generation.next();
+ const context={activeWorker,worker:activeWorker,generation,token,state:{phase:'analyzing',duration:2,notes:[]},showDetectedNotes:()=>results++,render:()=>renders++,previousCount:0,editor:null,editRevision:0,editError:null,core,AudioMidiEditing:require('../src/editing-core.js'),restoreAnalysis:()=>{},stopWorker:()=>{}};
  vm.createContext(context);vm.runInContext(handler,context);
  const complete={phase:'complete',jobId:token,notes:[{pitchMidi:60,startSeconds:.2,endSeconds:1,velocity:96,origin:'detected'}],elapsedMs:10};
  activeWorker.onmessage({data:{...complete,jobId:token-1}});assert.equal(renders,0);
  context.worker={};activeWorker.onmessage({data:complete});assert.equal(renders,0);
  context.worker=activeWorker;activeWorker.onmessage({data:complete});assert.equal(renders,1);assert.equal(context.state.notes.length,1);
  generation.next();activeWorker.onmessage({data:{phase:'analyzing',jobId:token,progress:.1}});assert.equal(renders,1);assert.equal(context.state.phase,'result');
+ assert.equal(results,1);
 });
 function deferred(){let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};}
 function selections(permission){
@@ -48,6 +49,23 @@ test('cancelled shared replacement does not prompt again or replace either sourc
  const permission=deferred(),{context,reads,file,calls}=selections(permission);
  const a=context.selectFiles([file('old')]),b=context.selectFiles([file('new')]);permission.resolve(false);
  assert.equal(await a,false);assert.equal(await b,false);assert.deepEqual(reads,[]);assert.deepEqual(calls(),{confirmationCalls:1,replacementCalls:0,stops:0});
+});
+test('recorded notes always have one discard prompt, even when the original is saved during decode',async()=>{
+ for(const saveDuringDecode of [false,true]){
+  const {context,file}=selections(),original=file('take'),notes=[{pitchMidi:60}],prompts=[];
+  let unsaved=true;
+  Object.assign(context.state,{phase:'result',sourceKind:'recording',file:original,notes});
+  Object.assign(context,{editor:{dirty:()=>false},editRevision:0,translate:key=>key,
+   AppConfirm:{ask:async({title})=>{prompts.push(title);return false;}}});
+  vm.runInContext(source.slice(source.indexOf('async function confirmEdits('),source.indexOf('let worker=null')),context);
+  Object.assign(context.recording,{unsaved:()=>unsaved,snapshot:()=>({accepted:true}),
+   replace:async()=>!unsaved||context.AppConfirm.ask({title:'discardRecordingTitle'})});
+  const replacement=file('next');
+  replacement.arrayBuffer=async()=>{if(saveDuringDecode)unsaved=false;return new ArrayBuffer(1);};
+  assert.equal(await context.selectFiles([replacement]),false);
+  assert.deepEqual(prompts,[saveDuringDecode?'replaceAudioTitle':'discardRecordingTitle']);
+  assert.equal(context.state.phase,'result');assert.equal(context.state.file,original);assert.equal(context.state.notes,notes);
+ }
 });
 test('another generation boundary invalidates pending source permission',async()=>{
  const permission=deferred(),{context,reads,file}=selections(permission);

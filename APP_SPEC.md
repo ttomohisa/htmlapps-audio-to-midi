@@ -234,11 +234,13 @@ interface Note {
 | 現在状態 | 操作 | 次の状態 | 必須処理 |
 |---|---|---|---|
 | empty | ファイル選択 | decoding | 世代トークン更新。旧セッションを開放 |
-| decoding | デコード完了 | loading-model / analyzing | 制限・PCM等を検証 |
+| decoding | デコード完了 | ready | 制限・PCM等を検証し、解析開始の操作を待つ |
+| decoding | デコード失敗・長さ不正 | empty / 直前の状態 | 入力欄の近くに理由を表示し、読み込み済みの音声と結果を保持 |
+| ready | 解析開始 | loading-model / analyzing | 検出設定を検証 |
 | loading-model | モデル準備完了 | analyzing | 進捗、モデル再利用 |
 | analyzing | ノートありで完了 | result | ノート・音声・タイムラインの整合を検証 |
 | analyzing | ノート0件で完了 | no-notes | 理由候補/改善策を表示、MIDI保存無効 |
-| decoding/loading-model/analyzing | 失敗 | error | リトライ可能・技術詳細は折りたたむ |
+| loading-model/analyzing | 失敗 | error / 直前の結果 | リトライ可能・技術詳細は折りたたむ |
 | analyzing | 中止/ファイル変更 | cancelled / decoding | 古い世代の更新を遮断 |
 | result | 編集 | dirty | ノート変更を即時反映・Undo対象 |
 | dirty | 再解析要求 | confirmation → analyzing | 変更が消えることを通知。承認まで現結果を維持 |
@@ -380,3 +382,11 @@ interface Note {
 ## v1.0.3 — Interaction requirements
 
 The app name stays available as the main heading while you work.
+
+## v1.0.4 — 入力と音符編集
+
+- 初回の容量超過、長さ不正、デコード失敗はファイル選択欄の直下に表示する。保持した結果がある場合だけ、その旨を案内する。
+- ファイル選択後、1360×900 と 390×720 では解析ボタンと進捗をスクロールなしで確認できるようにする。スマートフォンで入力タブを開いているときは、音符の検出に成功したら音符タブに移る。0件・失敗・中止では移動しない。
+- 音符がある状態で別のファイルを選択またはドロップしたら、未編集でも差し替えを確認する。未保存の編集には従来の警告を優先する。中止時と入力不正時は音声、音符、編集履歴を維持する。
+- 開始・終了・分割時刻は小数第3位まで表示する。変更していない欄には元の精度を使い、そのまま適用しても編集履歴に追加しない。音高のエラーは音高欄、時刻のエラーは開始・終了欄に示す。
+- 削除と一括編集のトーストは、言語を切り替えてもそれぞれの操作名と元に戻す動作を維持する。

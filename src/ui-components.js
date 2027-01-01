@@ -133,4 +133,8 @@ const AppDialog = (() => {
         return Object.freeze({ show, dismiss });
       })();
       window.AppToast = AppToast;
-      function showToast(messageKey, options = {}) { $('#appToastMessage').dataset.messageKey=messageKey;AppToast.show({ message:translate(messageKey), ...options }); }
+      function showToast(messageKey, {actionKey='', ...options} = {}) {
+        $('#appToastMessage').dataset.messageKey=messageKey;
+        $('#appToastAction').dataset.actionKey=actionKey;
+        AppToast.show({ message:translate(messageKey), actionLabel:actionKey?translate(actionKey):'', ...options });
+      }

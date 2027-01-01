@@ -27,6 +27,12 @@ const AudioMidiReview = (() => {
       }
       return candidates.length>0;
     }
+    function setFieldError(field,invalid,hint=''){
+      field.setAttribute('aria-invalid',String(invalid));
+      const description=[hint,invalid&&'noteEditError'].filter(Boolean).join(' ');
+      if(description)field.setAttribute('aria-describedby',description);
+      else field.removeAttribute('aria-describedby');
+    }
     function refreshEditor(){
       const note=selectedNote(),enabled=!!buffer&&editing.enabled&&!locked&&typeof onEdit==='function';
       $('noteEditor').dataset.enabled=String(enabled);$('noteEditor').dataset.dirty=String(!!editing.dirty);
@@ -38,30 +44,39 @@ const AudioMidiReview = (() => {
       $('noteOrigin').hidden=!note;$('noteOrigin').textContent=note?translate(note.origin==='manual'?'originManual':'originDetected'):'';
       $('noteOrigin').dataset.origin=note?.origin||'';
       const editError=editing.error;
-      $('noteEditError').hidden=!editError;$('noteEditError').textContent=editError||'';
-      // The application provides the localized validation message. Keep the
-      // attempted text intact so an invalid field can be corrected in place.
-      for(const field of Object.values(editFields))field.setAttribute('aria-invalid',String(!!editError));
+      $('noteEditError').hidden=!editError;$('noteEditError').textContent=editError?translate(editError):'';
+      setFieldError(editFields.pitch,editError==='invalidPitch','editPitchHint');
+      for(const field of [editFields.start,editFields.end])setFieldError(field,editError==='invalidNoteTime');
       splitSeconds.disabled=!enabled||!note;$('splitNoteButton').disabled=!enabled||!note;
-      splitSeconds.min=note?String(note.startSeconds):'0';splitSeconds.max=note?String(note.endSeconds):'';
       const hasMergeCandidates=refreshMergeCandidates();
       mergePicker.disabled=!enabled||!note||!hasMergeCandidates;$('mergeNotesButton').disabled=mergePicker.disabled;
       $('shortNoteSeconds').disabled=!enabled;$('previewShortButton').disabled=!enabled||!notes.length;
       quantizeEnabled.disabled=!enabled;
       for(const id of ['gridSeconds','quantizeMode','previewQuantizeButton'])$(id).disabled=!enabled||!quantizeEnabled.checked||!notes.length;
     }
+    const displaySeconds=seconds=>seconds.toFixed(3);
+    const midpoint=note=>note.startSeconds+(note.endSeconds-note.startSeconds)/2;
+    function readSeconds(field,original){
+      // Reuse the exact value for each unchanged field, including the split
+      // midpoint. Applying a pitch edit must never quantize a note's timing.
+      if(field.value===displaySeconds(original))return original;
+      return field.value.trim()===''?NaN:Number(field.value);
+    }
     function fillEditor(){
       const note=selectedNote(),signature=note?JSON.stringify([note.id,note.pitchMidi,note.startSeconds,note.endSeconds]):null;
       if(signature===fieldSignature)return;
       fieldSignature=signature;
       editFields.pitch.value=note?t.pitchName(note.pitchMidi):'';
-      // String preserves the stored timing precision. Rounded display text must
-      // never be read back as the model value when applying a different field.
-      editFields.start.value=note?String(note.startSeconds):'';
-      editFields.end.value=note?String(note.endSeconds):'';
+      editFields.start.value=note?displaySeconds(note.startSeconds):'';
+      editFields.end.value=note?displaySeconds(note.endSeconds):'';
       // Re-rendering transport, validation or language must preserve the user's
       // split draft. Only a different selected note/model resets its midpoint.
-      splitSeconds.value=note?String(note.startSeconds+(note.endSeconds-note.startSeconds)/2):'';
+      splitSeconds.value=note?displaySeconds(midpoint(note)):'';
+      // For sub-millisecond notes the displayed midpoint can round past a
+      // boundary. The split preview validates the exact value against the note.
+      const displayed=Number(splitSeconds.value);
+      splitSeconds.min=note?String(Math.min(note.startSeconds,displayed)):'0';
+      splitSeconds.max=note?String(Math.max(note.endSeconds,displayed)):'';
     }
     function selectedDetails(){
       const note=selectedNote();
@@ -119,8 +134,10 @@ const AudioMidiReview = (() => {
       const note=selectedNote();if(note)emitEdit('update',{[field]:note[field]+amount});
     }
     function applyFields(){
-      const seconds=field=>field.value.trim()===''?NaN:Number(field.value);
-      emitEdit('update',{pitchInput:editFields.pitch.value,startSeconds:seconds(editFields.start),endSeconds:seconds(editFields.end)});
+      const note=selectedNote();if(!note)return;
+      emitEdit('update',{pitchInput:editFields.pitch.value,
+        startSeconds:readSeconds(editFields.start,note.startSeconds),
+        endSeconds:readSeconds(editFields.end,note.endSeconds)});
     }
     function scheduleViewport(){
       if(renderFrame||!buffer||!view)return;
@@ -238,7 +255,9 @@ const AudioMidiReview = (() => {
     $('undoNoteButton').addEventListener('click',()=>emitEdit('undo'));
     $('redoNoteButton').addEventListener('click',()=>emitEdit('redo'));
     $('applyNoteButton').addEventListener('click',applyFields);
-    $('splitNoteButton').addEventListener('click',()=>emitCleanup('previewSplit',{id:selected,seconds:Number(splitSeconds.value)}));
+    $('splitNoteButton').addEventListener('click',()=>{
+      const note=selectedNote();if(note)emitCleanup('previewSplit',{id:selected,seconds:readSeconds(splitSeconds,midpoint(note))});
+    });
     $('mergeNotesButton').addEventListener('click',()=>emitCleanup('previewMerge',{id:selected,otherId:mergePicker.value}));
     $('previewShortButton').addEventListener('click',()=>emitCleanup('previewRemoveShort',{threshold:Number($('shortNoteSeconds').value)}));
     $('previewQuantizeButton').addEventListener('click',()=>emitCleanup('previewQuantize',{gridSeconds:Number($('gridSeconds').value),mode:$('quantizeMode').value}));

@@ -45,11 +45,13 @@ Clone or download this repository, then run `build-standalone.bat` on Windows. T
 ## Usage
 
 1. Choose one audio file, or press **Record**, allow microphone access and record a short melody. Press **Stop recording** and listen before analyzing.
-2. Press **Analyze audio**. Keep the page visible while it processes.
+2. Press **Analyze audio** and keep the page visible. After you choose a file, the button and progress appear directly below the file picker. On phones, the **Notes** tab opens when notes are found.
 3. Compare **Original audio** and **Synthesized notes** using play, pause, stop and seek.
 4. Zoom or scroll the piano roll, select a note and correct its pitch or timing. Add missing notes or remove unwanted ones.
 5. Choose **MIDI** or **Note table (CSV)**, edit the filename and download.
 6. Open the MIDI in your music app to review the transcription. MIDI contains notes, not the original recording.
+
+The app name stays available as the main heading while you work.
 
 ### Detection settings
 
@@ -59,11 +61,13 @@ Even very quiet noise can produce notes. These settings are not a noise-removal 
 
 ### Editing notes
 
-Select a note to change its pitch or start/end time with nearby buttons or direct fields. C4 is MIDI 60; timing buttons step by 0.05 seconds. Add places a C4 note at the playback position.
+Select a note to change its pitch or start/end time with nearby buttons or direct fields. C4 is MIDI 60. Timing buttons step by 0.05 seconds. Start, end and split times display to three decimal places. Fields you leave unchanged keep their original precision. Add places a C4 note at the playback position.
 
 Split a selected note or merge eligible same-pitch neighbors within 0.05 seconds. Cleanup previews short-note removal and optional seconds-grid correction before applying; each batch is one Undo step. Grid correction starts off and does not infer tempo.
 
-Outside text fields, **Ctrl/⌘+Z** undoes and **Ctrl/⌘+Shift+Z** redoes. Edited notes are used for playback and both exports. Reanalysis or input replacement asks before discarding edits; failed or cancelled reanalysis keeps the previous result and history.
+Outside text fields, **Ctrl/⌘+Z** undoes and **Ctrl/⌘+Shift+Z** redoes. Edited notes are used for playback and both exports.
+
+If you have notes, the app asks before replacing the file, even if you haven’t edited them. Cancelling or choosing an unreadable file keeps your original audio, notes and edit history. File errors appear below the picker. Reanalysis asks before discarding unsaved edits and keeps your previous results and history if it fails or you cancel.
 
 ### Recording and interruptions
 
@@ -81,7 +85,7 @@ Read [AGENTS.md](AGENTS.md) and [APP_SPEC.md](APP_SPEC.md) before changing the a
 
 ```text
 src/                         # Template, UI, pure contracts and worker inference
-app.config.json              # App identity and version (1.0.2)
+app.config.json              # App identity and version
 dependencies.json            # Pinned runtimes and embedded assets
 dependencies.lock.json       # Verified package hashes
 scripts/                     # PowerShell build and verification
@@ -119,7 +123,7 @@ The hosted demo makes an initial HTML request. To work with the network disconne
 
 ## Limitations
 
-- Version **1.0.2** targets Windows and Android Chrome with Web Audio, Workers and DecompressionStream. Other OS/browser combinations, DAW playback and screen readers remain unverified. See the [release decision and verification limits](docs/RELEASE_CHECKLIST.md).
+- Version **1.0.4** targets Windows and Android Chrome with Web Audio, Workers and DecompressionStream. Other OS/browser combinations, DAW playback and screen readers remain unverified. See the [release decision and verification limits](docs/RELEASE_CHECKLIST.md).
 - One file at a time, **0.5–60 seconds**, up to **50 MiB**. WAV/MP3 are accepted; M4A/AAC/OGG/FLAC/WebM also depend on browser decoding.
 - Transcription is approximate. Mixed instruments, noise and harmonics can create incorrect notes. The simple synth does not reproduce the original instrument.
 - MIDI uses fixed 120 BPM to preserve seconds, channel 1, piano program 0 and velocity 96. Tempo, dynamics and pitch bends are not estimated.
@@ -145,7 +149,3 @@ Licensed under the [MIT License](LICENSE).
 ## Version and licensing
 
 In Help, open **About this app** for the version, UTC build time, full app license and source address. This works even in a saved HTML file with no connection. **Copy version info** copies only public build details. Input and filenames stay out of the clipboard. Review the separate credits and licenses for bundled software or assets.
-
-## v1.0.3
-
-The app name stays available as the main heading while you work.

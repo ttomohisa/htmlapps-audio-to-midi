@@ -133,6 +133,7 @@
         setActive,
         setEnabled,
         showPage,
+        isMobile: () => !!mobileQuery?.matches,
         currentPage: () => currentPageKey,
         button: buttonByKey,
         destroy() {
